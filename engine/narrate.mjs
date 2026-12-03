@@ -6,6 +6,13 @@ export function narrate(events, state) {
     const e = event;
     let icon = '•', tone = 'neutral', text = '';
     switch (e.type) {
+      case 'month_budget': icon='🗓️'; text=`Living costs scheduled: ${money(e.amount)}. Wellbeing: ${e.wellbeing}/100 (${e.change>=0?'+':''}${e.change}). Retirement: ${money(e.retirement)} from you + ${money(e.match)} employer match. Student-loan payment scheduled: ${money(e.loan)}.`; break;
+      case 'time_tradeoff': icon='🚶'; text=`This alternative saves cash but adds an ongoing ${e.cost}-point monthly wellbeing cost. Use “Resolve inconveniences” in your plan to fix it later.`; break;
+      case 'repair': icon='🔧'; text=`An unexpected repair costs ${money(e.amount)}${e.insured?' after your fictional insurance coverage':' without coverage'}. It falls on day 18; check your cash calendar.`; break;
+      case 'loan_shortfall': icon='⚠️'; tone='bad'; text=`Student-loan payment short by ${money(e.amount)}. The unpaid amount remains in the loan balance; this prototype does not add loan late fees or credit marks.`; break;
+      case 'arrears_payment': icon='✅'; text=`You repaid ${money(e.amount)} of overdue living costs.`; break;
+      case 'hours_changed': icon='💼'; text=`Available work changed this month's pay to ${Math.round(e.multiplier*100)}% of normal.`; break;
+      case 'exhaustion': icon='🛌'; tone='bad'; text='Wellbeing below 25 reduced this month’s pay by 10%. Reduce extra work or fund recovery time in your plan.'; break;
       case 'payday': icon = '💵'; tone = 'good'; text = variant(e, state, [`Your take-home pay arrived: ${money(e.amount)}.`, `${money(e.amount)} landed in checking from work.`, `Payday added ${money(e.amount)} to your cash.`]); break;
       case 'bills': icon = '🏠'; text = variant(e, state, [`You paid ${money(e.amount)} for regular living costs.`, `Rent, food, and phone took ${money(e.amount)} from checking.`]); break;
       case 'bills_shortfall': icon = '⚠️'; tone = 'bad'; text = `${money(e.amount)} of living costs went unpaid and remains in bill arrears.`; break;

@@ -29,7 +29,7 @@ test('all four standing policies can finish reproducible full lives', () => {
       assert.deepEqual(first, play(seed, policy));
       assert.equal(first.log.filter(e => e.type === 'year_summary').length, 5);
       assert.equal(first.card.monthsOpen, 72);
-      assert.equal(first.log.filter(e => e.type === 'payday').length, 72);
+      assert.equal(first.log.filter(e => e.type === 'payday').length, 144);
     }
   }
 });

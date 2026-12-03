@@ -1,3 +1,4 @@
+import { monthlyFinances, scenarios } from './finance.mjs';
 import { charge, closeStatement, applyPayment, paymentOptions, policyPayment } from './card.mjs';
 import { updateScore } from './credit.mjs';
 import { eligibleEvents, buildEvent, applyEventChoice } from './events.mjs';
@@ -12,27 +13,36 @@ function apply(result, events, month) {
 }
 function closeCycle(state, events) {
   let s = state;
+  const paid = events.filter(e=>e.type==='payment' && e.month===s.month).reduce((sum,e)=>sum+e.amount,0);
+  s = {...s,lastMonth:{...s.lastMonth,calendar:[...s.lastMonth.calendar,{day:28,label:'Card payment',amount:-s.lastMonth.statement.minimum,paid,cash:s.cash}]}};
   s = apply(updateScore(s), events, s.month);
-  s = { ...s, month: s.month + 1, pending: null, stepStage: null };
+  s = { ...s, month: s.month + 1, pending: null, stepStage: null, manualMonth: false };
   s.phase = s.month >= END_MONTH ? 'ended' : s.month >= 12 ? 'yearly' : 'monthly';
   return s;
 }
 function statement(state, events) {
   let s = apply(closeStatement(state), events, state.month);
-  if (s.phase === 'monthly') {
-    return { ...s, stepStage: 'payment', pending: { eventId: 'payment', kind: 'payment', tag: 'CARD STATEMENT', title: 'Your monthly statement is ready.', description: 'Choose a payment by this cycle’s deadline. The game compresses a billing and payment cycle into one month.', options: paymentOptions(s) } };
+  s = {...s,lastMonth:{...s.lastMonth,statement:{balance:s.card.balance,minimum:s.card.minimumDue,closedDay:21,dueDay:28}}};
+  if (s.phase === 'monthly' || s.manualMonth) {
+    return { ...s, stepStage: 'payment', pending: { eventId: 'payment', kind: 'payment', tag: 'CARD STATEMENT', title: 'Your monthly statement is ready.', description: 'Review your statement and choose a payment. This teaching cycle closes on day 21 and payment is simulated on day 28; real statement deadlines span billing cycles.', options: paymentOptions(s) } };
   }
   s = apply(policyPayment(s), events, s.month);
   return closeCycle(s, events);
 }
 function startCycle(state, events) {
-  let s = { ...state, cash: state.cash + state.income.monthly };
-  events.push({ type: 'payday', month: s.month, amount: s.income.monthly });
-  const paidBills = Math.min(s.cash, s.expenses.monthly);
-  const shortfall = s.expenses.monthly - paidBills;
-  s = { ...s, cash: s.cash - paidBills, billsArrears: (s.billsArrears || 0) + shortfall };
-  events.push({ type: 'bills', month: s.month, amount: paidBills });
-  if (shortfall) events.push({ type: 'bills_shortfall', month: s.month, amount: shortfall });
+  let s = state;
+  let multiplier = 1, shock = 0;
+  if (s.month >= 6) {
+    const hours = rng(s); s = hours.state;
+    const volatility = scenarios[s.scenario].volatility;
+    multiplier = 1 + (hours.value * 2 - 1) * volatility;
+    const surprise = rng(s); s = surprise.state;
+    if (surprise.value < .15) {
+      shock = s.budget.insurance ? 10000 : 30000;
+      events.push({type:'repair',amount:shock,insured:s.budget.insurance});
+    }
+  }
+  s = apply(monthlyFinances(s, multiplier, shock),events,s.month);
   s = apply(charge(s, s.spending.monthly, 'regular monthly card spending'), events, s.month);
   let selected;
   const eligible = eligibleEvents(s);
@@ -49,6 +59,7 @@ function startCycle(state, events) {
       }
     }
   }
+  if (s.month >= 24 && !s.flags.graduated) selected = eligible.find(e => e.id === 'graduation');
   if (selected) return { ...s, stepStage: 'life', pending: buildEvent(s, selected.id) };
   return statement(s, events);
 }
@@ -63,9 +74,9 @@ function runYear(state, events) {
   return s;
 }
 export function advanceMonth(state) {
-  if (state.pending || state.phase !== 'monthly') return { state, events: [] };
+  if (state.pending || state.annual || state.phase === 'ended') return { state, events: [] };
   const events = [];
-  return finish(startCycle(state, events), events);
+  return finish(startCycle({...state,manualMonth:true}, events), events);
 }
 export function advanceYear(state) {
   if (state.pending || state.phase !== 'yearly') return { state, events: [] };

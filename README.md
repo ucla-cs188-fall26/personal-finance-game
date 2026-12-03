@@ -1,13 +1,13 @@
 # Money Run
 
-A BitLife-inspired personal finance game for UCLA CS 188. Play from age 19 to 25: move one month at a time for your first year with a credit card, then one year at a time. Paychecks, bills, interest, choices and credit history carry forward.
+A BitLife-inspired personal finance game for UCLA CS 188. Play from age 19 to 25: move one month at a time for your first year with a credit card, then choose individual months or yearly age-ups. Paychecks, bills, interest, choices and credit history carry forward.
 
 ## Run locally
 
 You need Git, Python 3 and a browser. Node 18+ runs the tests; no packages or build step are required.
 
 ```sh
-git clone --branch shreyas-branch https://github.com/ucla-cs188-fall26/personal-finance-game.git
+git clone --branch codex/real-world-finance https://github.com/ucla-cs188-fall26/personal-finance-game.git
 cd personal-finance-game
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
@@ -22,19 +22,33 @@ Run tests with `node --test`. Changes in this checkout must be committed and pus
 
 ## Playing
 
-Start a normal life for uninterrupted play, or choose Playtest mode for a baseline and ending quiz. Advance months, resolve life events and choose how to pay each statement. At age 20, choose a standing payment plan in Stats; each Age up processes twelve monthly cycles, pausing for up to two life events. Stats explains the simulated credit factors, spending, debt, and payment history. The run ends at age 25. Start over resets the current life.
+Choose Family support, Student budget, or On your own, then start a normal life or choose Playtest mode for a baseline and ending quiz. On your own starts with a $6,000 student loan and work hours that vary up to 20% either way after month six. Advance months, resolve life events and choose how to pay each statement. Open Plan & calendar to set rent, food, transport, card spending/recreation, automatic savings, and overdue-bill repayments. Savings can be transferred both ways between moves. Changing rent costs $150 once. At age 20, choose monthly moves or set a standing payment plan in Stats for yearly moves; each Age up processes twelve monthly cycles, pausing for up to two life events. Stats explains the simulated credit factors, spending, debt, and payment history. The run ends at age 25. Start over resets the current life.
 
-The game uses a new browser save key, `money-run-v3`; old semester saves are not loaded. Saves stay on the device. Random events are seeded so identical initial state and choices reproduce the same run.
+The game uses a new browser save key, `money-run-v4`; v3 runs are left untouched and are not loaded. The badge collection is shared with v3. Saves stay on the device. Random events are seeded so identical initial state and choices reproduce the same run.
 
 ## Simulation assumptions
 
-All money uses integer cents. Starting checking is $720, monthly take-home income $900, cash bills $750, and regular card spending $80. Story choices can change income and costs. Purchase attempts above the $1,000 card limit are declined; interest and fees can increase debt beyond the limit.
+All money uses integer cents. The default Student budget starts with $720 checking, $900 monthly take-home, $750 cash bills, and $80 regular card spending. Other scenarios change these starting conditions. Story choices can change income and costs. Purchase attempts above the $1,000 card limit are declined; interest and fees can increase debt beyond the limit.
 
 The fictional card uses 24% APR, rising to 29.99% after two consecutive missed monthly minimums. The minimum is capped at the balance and otherwise the greater of $25 or 1% of principal plus current interest and applicable fees. The first late fee is $30; another within six cycles is $41. These are fixed game contract terms, not a statement of current legal fee limits or a universal issuer policy.
 
-For clarity, one step models a complete billing cycle and payment deadline. A cycle with a grace period adds no interest; carrying a balance removes grace for the next cycle. Without grace, interest is the balance times APR divided by twelve, rounded to cents. Full payment restores grace for the next cycle. Six on-time payments remove the penalty rate. Real cards may use daily balances, trailing interest, different grace restoration rules and notices. This game omits collections, charge-off, bankruptcy and detailed taxes.
+For clarity, one step models a complete billing cycle and payment deadline. A cycle with a grace period adds no interest; carrying a balance removes grace for the next cycle. Without grace, interest is the balance times APR divided by twelve, rounded to cents. Full payment restores grace for the next cycle. Six on-time payments remove the penalty rate. Real cards may use daily balances, trailing interest, different grace restoration rules and notices. This game omits collections, charge-off, bankruptcy, actual tax filing, and daily card-interest calculations. Statement closing is represented on day 21 and payment on day 28 within the same compressed teaching cycle; this is not a real issuer calendar.
 
 The counters named `interestPaid` and `feesPaid` in state track **charges**, not cash actually repaid. UI totals label them accordingly.
+
+## Budget and life-stage rules
+
+Rent is due on day 1, half of take-home pay arrives on day 7, food/transport/insurance are paid on day 14, eligible surprise repairs on day 18, the remaining paycheck on day 21, and student loans on day 24. Unpaid bills stay in arrears even if a later paycheck arrives. Set a monthly arrears repayment to cure them. Automatic savings and arrears repayments occur after these scheduled items and before story choices/card payments. The calendar distinguishes expected flows from the last processed month’s actual payments; it is not a daily banking engine.
+
+After six months, a seeded 15% monthly surprise-repair chance costs $300. Fictional repair insurance costs $35/month and reduces each covered repair to $100. Story purchases are excluded. On your own’s student loan accrues 5% APR / 12 after graduation, with a $75 payment capped by balance and cash; unpaid amounts remain in the loan. Loan fees, credit reporting, and repayment programs are not modeled.
+
+Work and commute hours cost wellbeing. Leaving campus shifts removes the extra pay and hours. Replacing a job commute costs $100 upfront plus $100/month in transport, removing its extra time cost. Delayed repairs/free alternatives add persistent inconvenience costs, removable for $50 each in Plan & calendar. Housing below the scenario’s initial rent (or $1,000 after graduation) costs four wellbeing points/month. Transport below $80 costs two. Regular recovery adds two points plus up to five for successfully charged recreation spending. Below 25 wellbeing, earnings fall 10%. These are gameplay tradeoffs, not psychological or economic estimates.
+
+At age 21, choose between a $3,600 gross job with a longer commute and higher housing costs, or a $3,000 gross nearby job. From the following month, simulated paychecks deduct a traditional 401(k) contribution (0–15%), federal withholding under fictional progressive annual brackets ($15k untaxed, next $35k at 10%, next $50k at 20%, remainder at 25%), payroll withholding of 8%, and state withholding of 3%. Traditional contributions reduce modeled federal/state taxable pay, not payroll withholding. Employer matching is dollar-for-dollar up to 4% of gross, immediately vested. Retirement assets count toward net worth but cannot be spent; investment growth, withdrawals, annual contribution limits, actual tax rates, deductions, and tax-return reconciliation are not implemented. This is a fictional employer contract, not a tax calculator.
+
+Plan & calendar compares full, minimum, and skipped payments over twelve months with identical seeded hours/repairs. It holds the current job and budget fixed and omits story events and credit-score forecasts. Replay resets the same initial seed/scenario; choices can change later event eligibility. Ending metrics include liquidity, arrears, loan debt, retirement, and wellbeing alongside credit. Practice tasks cover bill timing, statement reading, progressive tax, and employer matching. First attempts are saved locally; the ending’s Download playtest results button exports them with quizzes and outcomes as JSON.
+
+Reference: [CFPB budgeting tools](https://www.consumerfinance.gov/consumer-tools/educator-tools/your-money-your-goals/toolkit/), [IRS employer matching overview](https://www.irs.gov/retirement-plans/matching-contributions-help-you-save-more-for-retirement).
 
 ## Credit scores are illustrative
 
@@ -46,7 +60,7 @@ Reference reading: [myFICO score factors](https://www.myfico.com/credit-educatio
 
 ## Architecture and testing
 
-`engine/state.mjs` owns the shared state and calendar. Card and credit modules return immutable `{ state, events }` results. The tick module controls pauses and monthly/yearly progression; the event deck uses IDs, and pending choices are serializable. Narration converts typed events to the life feed. `engine/legacy.mjs` preserves the original semester prototype for reference.
+`engine/state.mjs` owns the shared state. `engine/finance.mjs` handles budgets, chronological cash flow, paychecks, wellbeing, retirement, and loan payments; `engine/compare.mjs` runs controlled projections. `planning.mjs` renders the plan/documents and `practice.mjs` owns transfer exercises. Card and credit modules return immutable `{ state, events }` results. The tick module controls pauses and monthly/yearly progression; the event deck uses IDs, and pending choices are serializable. Narration converts typed events to the life feed. `engine/legacy.mjs` preserves the original semester prototype for reference.
 
 ## Playtest guide
 
@@ -58,4 +72,10 @@ The software checks cannot establish that real players learn. Participant recrui
 
 A controlled 12-cycle test with a $600 initial laptop and $80 recurring monthly charges (without later story events) leaves full-payment debt at $0 with $0 interest and score 746. Minimum payments leave $949.94 debt (95% utilization), $202.47 interest and score 614. Skipping leaves $1,645.59 debt, $481 fees and score 422. Story income and purchases change actual playthrough results. Ongoing severe delinquency refreshes its current 90-day mark instead of incorrectly recovering as the original mark ages.
 
-Browser verification covered a complete standard run to age 25, the ending, Stats, reload, restart, and resuming a pending choice after reload. No browser console errors were observed. This was an interactive browser smoke check; a separate installed headless-browser test runner was not added.
+Browser verification covered a complete standard run to age 25, the ending, Stats, reload, restart, and resuming a pending choice after reload. This describes the earlier v3 smoke check. For this branch, run `node --test` for the financial and progression regression suite. Browser verification and remaining limitations are recorded below.
+
+### This branch’s verification
+
+`node --test`: 32 passing tests, covering chronological cash shortages, budget validation, savings conservation, toy progressive tax, retirement deductions and matching, insurance costs, loan amortization, wellbeing effects, controlled comparisons, JSON reloads, monthly/yearly pacing, and completion across three scenarios and four payment policies. Existing card, credit, event, lesson, and legacy tests also pass.
+
+A temporary Playwright/Chrome smoke check verified budget edits and reload persistence, practical-task feedback, a complete life through age 25, post-graduation 401(k)/insurance/arrears edits, results download, replay, restart, desktop rendering, and a 390px mobile viewport without page overflow. No page JavaScript errors occurred. Playwright is not a project dependency. These checks establish functionality; participant testing is still needed to validate learning and difficulty.

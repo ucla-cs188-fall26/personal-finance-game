@@ -1,10 +1,14 @@
 const sources = {
+  retirement: ['IRS · Employer matching', 'https://www.irs.gov/retirement-plans/matching-contributions-help-you-save-more-for-retirement'],
+  budget: ['CFPB · Cash-flow budgeting', 'https://www.consumerfinance.gov/consumer-tools/educator-tools/your-money-your-goals/toolkit/'],
   grace: ['CFPB · Grace periods', 'https://www.consumerfinance.gov/ask-cfpb/what-is-a-grace-period-for-a-credit-card-en-47/'],
   interest: ['CFPB · Credit card interest', 'https://www.consumerfinance.gov/ask-cfpb/how-does-my-credit-card-company-calculate-the-amount-of-interest-i-owe-en-51/'],
   saving: ['CFPB · Emergency savings', 'https://www.consumerfinance.gov/an-essential-guide-to-building-an-emergency-fund/'],
   fed: ['Federal Reserve · 2025 survey, May 2026', 'https://www.federalreserve.gov/publications/2026-economic-well-being-of-us-households-in-2025-savings-investments.htm'],
 };
 const lessons = {
+  graduation: ['Read your first paycheck', 'Compare the whole offer, including time and benefits.', 'Gross pay is not spendable take-home. The game deducts fictional taxes and your chosen retirement contribution. Employer matching adds to retirement, not checking. A longer commute also costs wellbeing.', 'Open Plan & calendar: compare take-home pay with bill dates, then choose a sustainable contribution. Read your actual employer’s eligibility, matching, and vesting terms.', 'retirement'],
+  repair: ['Prepare for uneven cash flow', 'A surprise expense has a due date.', 'A positive monthly budget can still miss a bill before payday. In this game repair coverage has a premium and a per-incident cost; it does not cover every story purchase.', 'Keep a dated bill calendar and compare insurance premiums, deductibles, and exclusions before choosing coverage.', 'budget'],
   laptop: ['Compare total cost', 'Credit changes when you pay, not what you owe.', 'A purchase leaves a bill even if the money is still in checking. Keep enough cash for essentials and the next card payment.', 'Before buying, compare the price, your repayment plan, and money left for essentials.', 'grace'],
   bike_repair: ['Build a cash buffer', 'An unexpected repair should not become a long-running bill.', 'Paying cash uses your buffer; credit preserves cash now but may add interest later. A cheaper alternative can buy you time.', 'Start an emergency fund with a realistic small target and regular contributions.', 'fed'],
   campus_job: ['Budget your paycheck', 'More income creates options—and costs time.', 'Work can help cover the next bill. Budget from take-home pay and account for study time and rest.', 'List bills due before the next payday before choosing what to spend or save.', 'saving'],
@@ -18,6 +22,7 @@ const lessons = {
   payment: ['Compare payment plans', 'The minimum is a requirement, not a payoff plan.', 'Paying more generally leaves less debt to accrue interest. Balance that with enough cash for necessities. Paying in full while a grace period applies avoids purchase interest.', 'Compare the full statement balance with your budget before choosing a payment amount.', 'interest'],
 };
 const checks = {
+  retirement: ['A fictional employer matches dollar-for-dollar up to 4% of $3,000 gross pay. What is the maximum monthly match?', ['$120', '$180', '$300'], 0, '$3,000 × 4% = $120. The match goes to retirement, not checking. Your own contribution reduces take-home pay.'],
   payment: ['In a simplified 2% monthly model, what interest does $200 accrue?', ['$2', '$4', '$40'], 1, '$200 × 0.02 = $4. Actual cards often use daily balances.'],
   saving: ['You put away $20 each week. When will you have $120?', ['6 weeks', '12 weeks', '2 weeks'], 0, '$120 ÷ $20 = 6 deposits, assuming no withdrawals.'],
 };
@@ -25,6 +30,6 @@ export function lessonFor(eventId, outcome = {}) {
   const sourceEvent = lessons[eventId] ? eventId : outcome.kind === 'payment' ? 'payment' : null;
   const row = lessons[sourceEvent] || ['Plan for your next bill', 'Every choice changes your future options.', 'Compare the cost today with the cash and commitments you will have next month. Borrowed money still needs a repayment plan.', 'Set aside money for required bills before deciding what is available to spend.', 'saving'];
   const [skill, title, why, action, sourceKey] = row;
-  const [question, answers, correct, explanation] = checks[['payment','grace_lost','late_fee','penalty_apr_on'].includes(sourceEvent) ? 'payment' : 'saving'];
+  const [question, answers, correct, explanation] = checks[sourceEvent === 'graduation' ? 'retirement' : ['payment','grace_lost','late_fee','penalty_apr_on'].includes(sourceEvent) ? 'payment' : 'saving'];
   return { skill, title, why, action, source: sources[sourceKey], fact: sourceKey === 'fed' ? 'In the 2025 Federal Reserve survey, 63% of U.S. adults said they would cover a hypothetical $400 emergency using cash, savings, or a card paid in full at the next statement. This does not mean the other 37% could not pay at all.' : '', question, answers, correct, explanation };
 }
