@@ -1,7 +1,9 @@
+import { relocationOffers, acceptRelocation } from './relocation.mjs';
+import { STATES } from './taxes.mjs';
 import { setBudget, transferSavings, paycheck, scenarios } from './finance.mjs';
 import { comparePlans } from './compare.mjs';
 import { money } from './state.mjs';
-import { tasks, evaluateTask } from '../practice.mjs';
+import { tasks, evaluateTask, getTask } from '../practice.mjs';
 
 const option = (id, label, detail, action = {}, disabled = false) => ({ id, label, detail, action, disabled });
 const field = (name,label,value,min=0,max=5000,step=.01) => ({name,label,value,min,max,step});
@@ -13,6 +15,7 @@ export function careerGuidance(s, resume = 'cycle') {
   if (!s.flags.retirementReviewed) return prompt(s,'retirement',resume);
   if (!s.flags.paystubReviewed) return prompt(s,'paystub',resume);
   if (s.loan.balance && !s.flags.loanReviewed) return prompt(s,'loan',resume);
+  if (s.month>=26 && !s.flags.relocationReviewed) return prompt(s,'relocation',resume);
   return null;
 }
 export function monthlyGuidance(s) {
@@ -22,6 +25,7 @@ export function monthlyGuidance(s) {
   const career = careerGuidance(s);
   if (career) return career;
   const topics = ['budget','cashflow','insurance','housing','savings','compare','wellbeing','practice','budget','work','insurance','practice'];
+  if(s.flags.fullTimeJob && s.month>=26 && (s.month%12===6 || (s.annual && s.month-(s.lastRelocationOfferMonth??-12)>=12)))return prompt(s,'relocation');
   const topic = s.flags.graduated && s.loan.balance && s.month%6===0 ? 'loan' : topics[s.annual ? Math.floor(s.month/12)%topics.length : s.month%12];
   return prompt(s,topic);
 }
@@ -30,6 +34,15 @@ function prompt(s,topic,resume='cycle') {
   const keep = option('keep','Keep my current plan','Continue with the amounts and arrangements shown above.');
   let title='',description='',facts=[],options=[],fields=[];
   switch(topic) {
+    case 'relocation': {
+      title='A better job—but in another state?';
+      description='Compare the whole offer. These are fictional jobs and living costs, with 2026 wage-tax estimates. Take-home previews include your current wellbeing pay adjustment. Moving overhead covers movers, travel and lease setup; it is an expense. Accepting uses checking first, then savings, before this month’s bills. You live and work entirely in the new state from the next payroll processed; part-year tax returns are not simulated.';
+      const currentCosts=s.budget.rent+s.budget.food+s.budget.transport;
+      facts=[fact('Current state',STATES[s.location||'CA']),fact('Current gross / take-home',`${money(stub.gross)} / ${money(stub.net)} per month`),fact('Current essentials',money(currentCosts)),fact('Moving funds',`${money(s.cash)} checking + ${money(s.savings)} savings`)];
+      const offers=relocationOffers(s);
+      options=[...offers.map(o=>option(`move-${o.id}`,`Take the job in ${o.name}`,`${money(o.gross)} base gross${o.estimatedGross!==o.gross?` (${money(o.estimatedGross)} after wellbeing adjustment)`:``} → ${money(o.net)} estimated take-home/month. State income tax ${money(o.stateTax)}; SDI ${money(o.sdi)}. Essentials ${money(o.essentials)} (rent ${money(o.rent)}). Move ${money(o.cost)} upfront; checking left ${money(o.checkingAfter)}${o.rentGap?` (next rent gap ${money(o.rentGap)})`:``}. Monthly margin change ${money(o.surplusGain)}; ${o.paybackMonths?`rough payback ${o.paybackMonths} months`:'no positive monthly payback'}. ${o.hours} extra commute hours/week.`,{type:'relocate',state:o.id},!o.affordable)),option('stay','Stay with my current job','Keep my location, salary, housing and moving funds.')];
+      break;
+    }
     case 'budget':
       title = 'Plan this month before spending it.';
       description = `You’re playing ${scenarios[s.scenario].name}. Set the amounts you want to use for this month. Rent changes cost $150 once; cheaper housing can cost wellbeing. Your plan carries forward until you change it.`;
@@ -90,13 +103,13 @@ function prompt(s,topic,resume='cycle') {
     case 'retirement':
       title='Your first job offers a 401(k). Choose your contribution.';
       description='Your fictional employer matches dollar-for-dollar up to 4% of gross pay. Your contribution lowers take-home pay; the match goes to retirement, not checking. These are simplified taxes and a fictional employer contract. New settings apply to the next paycheck processed.';
-      facts=[fact('Gross monthly pay',money(stub.gross)),fact('Current contribution',`${s.budget.contribution}%`)];
+      facts=[fact('Gross monthly pay',money(stub.gross)),fact('Current contribution',`${s.budget.contribution}%`),fact('Work and residence',STATES[s.location||'CA'])];
       options=[4,6,0].map(rate=>{const p=preview(s,rate);return option(`retire-${rate}`,`Contribute ${rate}%`,`${money(p.net)} take-home/month · ${money(p.retirement)} from you + ${money(p.match)} match.`,{type:'budget',values:{contribution:rate}});});
       break;
     case 'paystub':
       title='Read your paycheck: what can you actually spend?';
-      description='This is a preview at normal hours. Gross pay is reduced by your retirement contribution and fictional tax withholding. Employer matching is retirement money. Which amount should fund your monthly budget?';
-      facts=[fact('Gross pay',money(stub.gross)),fact('Your 401(k)',money(stub.retirement)),fact('Federal withholding',money(stub.federal)),fact('Payroll + state withholding',money(stub.payroll+stub.stateTax)),fact('Employer retirement match',money(stub.match))];
+      description='This is a preview at normal hours. Gross pay is reduced by your retirement contribution and estimated 2026 federal/state and payroll withholding. Employer matching is retirement money. Which amount should fund your monthly budget?';
+      facts=[fact('Gross pay',money(stub.gross)),fact('Your 401(k)',money(stub.retirement)),fact('Federal withholding',money(stub.federal)),fact('Social Security, Medicare, state income tax + SDI',money(stub.payroll+stub.stateTax+stub.sdi)),fact('Employer retirement match',money(stub.match))];
       options=[option('net',`Budget from ${money(stub.net)}`,'Take-home pay after your deductions.',{type:'paystub',correct:true}),option('gross',`Budget from ${money(stub.gross)}`,'Use the salary before deductions.',{type:'paystub',correct:false}),option('plus-match',`Budget from ${money(stub.net+stub.match)}`,'Add the employer’s retirement contribution to take-home.',{type:'paystub',correct:false})];
       break;
     case 'loan':
@@ -122,6 +135,11 @@ export function applyGuidance(s,index,input) {
   const action=selected.action; let next=available(s), feedback='Your current plan carries forward.';
   try {
     switch(action.type) {
+      case 'relocate': {
+        const result=acceptRelocation(next,action.state);next=result.state;
+        const stub=paycheck(next);feedback=`Moved to ${STATES[next.location]}. You paid ${money(result.events[0].amount)} in overhead. Rent is ${money(next.budget.rent)} and estimated take-home is ${money(stub.net)} per month. Federal and payroll taxes still apply.`;
+        return {state:{...next,annual:s.annual||null,pending:null,guidedMonth:s.month,lastRelocationOfferMonth:s.month},events:[{type:'choice_made',kind:'planning',eventId:pending.eventId,choiceId:selected.id,label:selected.label},...result.events,{type:'guide_feedback',eventId:pending.eventId,text:feedback}]};
+      }
       case 'budget': {
         let values=action.values;
         if(selected.id==='edit-budget'){
@@ -145,13 +163,13 @@ export function applyGuidance(s,index,input) {
       case 'loan': next={...next,loan:{...next.loan,payment:action.amount}};feedback=`Your scheduled loan payment is now ${money(action.amount)} per month, capped by available cash and remaining debt.`;break;
       case 'paystub': feedback=`${action.correct?'Correct.':'Use take-home pay instead.'} ${money(paycheck(next).net)} is available at normal hours. Employer matching stays in retirement; gross pay includes deductions you cannot spend.`;break;
       case 'practice': {
-        const task=tasks.find(t=>t.id===action.taskId), result=evaluateTask(task.id,String(input?.answer??0));
+        const task=getTask(action.taskId), result=evaluateTask(task.id,String(input?.answer??0));
         next={...next,practicalAttempts:[...(next.practicalAttempts||[]),{month:next.month,taskId:task.id,...result}]};feedback=`${result.correct?'Correct.':'Review this idea.'} ${task.explanation}`;break;
       }
     }
   }catch(error){if(error instanceof RangeError)return {state:s,events:[]};throw error;}
   const flags={...next.flags};
-  const flag={budget:'budgetReviewed',cashflow:'cashflowReviewed',retirement:'retirementReviewed',paystub:'paystubReviewed',loan:'loanReviewed'}[pending.topic];
+  const flag={budget:'budgetReviewed',cashflow:'cashflowReviewed',retirement:'retirementReviewed',paystub:'paystubReviewed',loan:'loanReviewed',relocation:'relocationReviewed'}[pending.topic];
   if(flag)flags[flag]=true;
-  return {state:{...next,flags,annual:s.annual||null,pending:null,guidedMonth:s.month},events:[{type:'choice_made',kind:'planning',eventId:pending.eventId,choiceId:selected.id,label:selected.label},{type:'guide_feedback',eventId:pending.eventId,text:feedback}]};
+  return {state:{...next,flags,annual:s.annual||null,pending:null,guidedMonth:s.month,...(pending.topic==='relocation'?{lastRelocationOfferMonth:s.month}:{})},events:[{type:'choice_made',kind:'planning',eventId:pending.eventId,choiceId:selected.id,label:selected.label},{type:'guide_feedback',eventId:pending.eventId,text:feedback}]};
 }

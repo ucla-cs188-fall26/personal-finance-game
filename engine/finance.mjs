@@ -1,4 +1,6 @@
-// Fictional teaching contracts, all money in cents. No live rates or tax tables.
+import { payrollEstimate, currentPayroll } from './taxes.mjs';
+export { annualTax } from './taxes.mjs';
+// Game contracts and budgets in cents. Payroll uses a documented 2026 tax snapshot.
 export const scenarios = {
   supported: { name: 'Family support', description: 'A larger buffer and dependable income; practice building a plan.', cash: 120000, income: 100000, rent: 35000, loan: 0, volatility: 0 },
   student: { name: 'Student budget', description: 'Limited cash, classes, and a first card. Balance time and money.', cash: 72000, income: 90000, rent: 45000, loan: 0, volatility: 0 },
@@ -14,23 +16,11 @@ export function setBudget(state, values) {
   if (state.cash < movingCost) throw new RangeError('Changing housing needs $150 in checking for moving costs.');
   return { ...state, cash: state.cash - movingCost, budget: b, expenses: { monthly: b.rent + b.food + b.transport }, spending: { monthly: b.discretionary } };
 }
-// Annual progressive teaching brackets: $15k untaxed, next $35k at 10%, next $50k at 20%, rest at 25%.
-export function annualTax(taxable) {
-  return Math.round(Math.min(Math.max(0,taxable-1500000),3500000)*.1 + Math.min(Math.max(0,taxable-5000000),5000000)*.2 + Math.max(0,taxable-10000000)*.25);
-}
+// Annualized income-tax estimate plus current-calendar-year payroll taxes.
 export function paycheck(state, multiplier = 1) {
-  const bonus = state.workBonus || 0;
-  const factor = multiplier * (state.wellbeing < 25 ? .9 : 1);
-  if (!state.flags.fullTimeJob) {
-    const net = Math.round((state.income.monthly + bonus)*factor);
-    return { gross: net, retirement: 0, match: 0, federal: 0, payroll: 0, stateTax: 0, net, student: true };
-  }
-  const gross = Math.round((state.income.gross + bonus)*factor);
-  const retirement = Math.round(gross * state.budget.contribution / 100);
-  const match = Math.round(gross * Math.min(state.budget.contribution, 4) / 100);
-  const federal = Math.round(annualTax((gross-retirement)*12)/12);
-  const payroll = Math.round(gross*.08), stateTax = Math.round((gross-retirement)*.03);
-  return { gross, retirement, match, federal, payroll, stateTax, net: gross-retirement-federal-payroll-stateTax, student: false };
+  const gross = Math.round(((state.income.gross ?? state.income.monthly) + (state.workBonus || 0))*multiplier*(state.wellbeing<25?.9:1));
+  const stub = payrollEstimate(gross,state.flags.fullTimeJob?state.budget.contribution:0,state.location||'CA',currentPayroll(state).grossYtd);
+  return {...stub,match:state.flags.fullTimeJob?Math.round(gross*Math.min(state.budget.contribution,4)/100):0,student:!state.flags.fullTimeJob};
 }
 export function transferSavings(s, amount) {
   if (s.pending || s.annual || s.phase === 'ended') throw new Error('Finish the current move first.');
@@ -52,16 +42,19 @@ export function forecast(s, multiplier = 1, shock = 0) {
 }
 export function monthlyFinances(s, multiplier = 1, shock = 0) {
   const stub = paycheck(s, multiplier), calendar = forecast(s,multiplier,shock), events = [];
+  const ledger=currentPayroll(s);let paycheckIndex=0;
   let cash = s.cash, arrears = s.billsArrears, missed = 0;
   const interest = s.flags.graduated ? Math.round(s.loan.balance*s.loan.apr/12) : 0;
   let loanBalance = s.loan.balance + interest;
   const settled = calendar.map(item => {
-    if (item.kind === 'pay') { cash += item.amount; events.push({ type:'payday', amount:item.amount, day:item.day }); return {...item, paid:item.amount, cash}; }
+    if (item.kind === 'pay') { cash += item.amount; const second=paycheckIndex++>0;const share=value=>second?value-Math.floor(value/2):Math.floor(value/2); events.push({ type:'payday', amount:item.amount, day:item.day, gross:share(stub.gross),taxes:share(stub.gross)-share(stub.retirement)-item.amount,retirement:share(stub.retirement),state:stub.state }); return {...item, paid:item.amount, cash}; }
     const due = Math.abs(item.amount), paid = Math.min(cash,due); cash -= paid;
+    if(due)events.push({type:item.day===1?'rent_paid':item.kind==='loan'?'loan_payment':'bill_payment',label:item.label,day:item.day,amount:paid,due,shortfall:due-paid});
     if (item.kind === 'loan') { loanBalance -= paid; if (paid < due) events.push({type:'loan_shortfall',amount:due-paid}); }
     else { arrears += due-paid; missed += due-paid; }
     return {...item, paid, cash};
   });
+  if(stub.retirement||stub.match)events.push({type:'retirement_deposit',amount:stub.retirement,match:stub.match,day:21});
   if (missed) events.push({type:'bills_shortfall',amount:missed});
   const arrearsPaid = Math.min(cash,arrears,s.budget.arrears); cash -= arrearsPaid; arrears -= arrearsPaid;
   if (arrearsPaid) events.push({type:'arrears_payment',amount:arrearsPaid});
@@ -76,6 +69,6 @@ export function monthlyFinances(s, multiplier = 1, shock = 0) {
   events.push({type:'month_budget',amount:calendar.filter(x=>x.kind==='bill').reduce((n,x)=>n-x.amount,0),shortfall:missed,wellbeing,change,retirement:stub.retirement,match:stub.match,loan:calendar.find(x=>x.kind==='loan')?.amount * -1 || 0});
   if (multiplier !== 1) events.push({type:'hours_changed',multiplier});
   if (s.wellbeing < 25) events.push({type:'exhaustion'});
-  return { state: {...s,cash,savings:s.savings+saved,billsArrears:arrears,wellbeing,retirement:{balance:s.retirement.balance+stub.retirement+stub.match,contributed:s.retirement.contributed+stub.retirement,matched:s.retirement.matched+stub.match},loan:{...s.loan,balance:loanBalance,interest:s.loan.interest+interest},lastMonth:{month:s.month,stub,calendar:settled,shock,shortfall:missed,saved,arrearsPaid}}, events };
+  return { state: {...s,location:s.location||'CA',payroll:{year:ledger.year,grossYtd:ledger.grossYtd+stub.gross},cash,savings:s.savings+saved,billsArrears:arrears,wellbeing,retirement:{balance:s.retirement.balance+stub.retirement+stub.match,contributed:s.retirement.contributed+stub.retirement,matched:s.retirement.matched+stub.match},loan:{...s.loan,balance:loanBalance,interest:s.loan.interest+interest},lastMonth:{month:s.month,stub,calendar:settled,shock,shortfall:missed,saved,arrearsPaid}}, events };
 }
 export const health = s => ({ buffer: s.budget.rent+s.budget.food+s.budget.transport ? s.savings/(s.budget.rent+s.budget.food+s.budget.transport) : 0, wellbeing:s.wellbeing, arrears:s.billsArrears, retirement:s.retirement.balance });

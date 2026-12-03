@@ -10,7 +10,7 @@ test('rent before payday creates a timing gap even with enough monthly income',(
  const s={...newGame(1),cash:20000}; const before=structuredClone(s);
  const r=monthlyFinances(s).state;
  assert.equal(r.billsArrears,25000);assert.equal(r.lastMonth.calendar[0].paid,20000);
- assert.equal(r.cash,60000);assert.deepEqual(s,before);
+ assert.equal(r.cash,51945);assert.deepEqual(s,before);
 });
 test('budget, savings, and arrears obey cash constraints and preserve total assets',()=>{
  let s=newGame(1);const worth=netWorth(s);
@@ -26,8 +26,8 @@ test('traditional contribution lowers income withholding but not payroll, match 
  const s={...newGame(1),flags:{fullTimeJob:true},income:{gross:300000},budget:{...newGame(1).budget,contribution:6}};
  const stub=paycheck(s), zero=paycheck({...s,budget:{...s.budget,contribution:0}});
  assert.equal(stub.retirement,18000);assert.equal(stub.match,12000);assert.equal(stub.payroll,zero.payroll);
- assert.ok(stub.federal<zero.federal);assert.equal(stub.gross,stub.net+stub.retirement+stub.federal+stub.payroll+stub.stateTax);
- assert.equal(annualTax(2000000),50000);
+ assert.ok(stub.federal<zero.federal);assert.equal(stub.gross,stub.net+stub.retirement+stub.federal+stub.payroll+stub.stateTax+stub.sdi);
+ assert.equal(annualTax(2000000),215200);
  const r=monthlyFinances(s).state;assert.equal(r.retirement.balance,30000);
 });
 test('insurance premium and repair deductible change cash costs; student loan payment pays interest first',()=>{
@@ -41,7 +41,7 @@ test('insurance premium and repair deductible change cash costs; student loan pa
 });
 test('low wellbeing and lost hours reduce pay and retirement without negative money',()=>{
  const s={...newGame(1),wellbeing:20,extraHours:8,timeCost:2};
- assert.equal(paycheck(s,.8).net,64800);
+ assert.equal(paycheck(s,.8).net,59000);
  const r=monthlyFinances(s,.8).state;assert.ok(r.wellbeing<s.wellbeing);assert.ok(r.cash>=0);
 });
 test('controlled comparisons are deterministic, immutable, and show the cost of missed payments',()=>{
@@ -71,7 +71,7 @@ test('monthly pace after age20 allows individual payments and can resume annual 
  assert.equal(s.month,25);
 });
 test('practical tasks check unfamiliar statements, timing, progressive tax, and matches',()=>{
- for(const [id,value]of [['timing','150'],['statement','460'],['match','120'],['tax','500']])assert.equal(evaluateTask(id,value).correct,true);
+ for(const [id,value]of [['timing','150'],['statement','460'],['match','120'],['tax2026','1240']])assert.equal(evaluateTask(id,value).correct,true);
  assert.equal(evaluateTask('statement','550').correct,false);assert.throws(()=>evaluateTask('timing',''));
 });
 

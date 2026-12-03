@@ -6,6 +6,11 @@ export function narrate(events, state) {
     const e = event;
     let icon = '•', tone = 'neutral', text = '';
     switch (e.type) {
+      case 'rent_paid': icon='🏠';tone=e.shortfall?'bad':'neutral';text=`Day ${e.day}: rent ${e.shortfall?(e.amount?'partly paid':'unpaid'):'paid'} — ${money(e.amount)} from checking${e.shortfall?`; ${money(e.shortfall)} still owed`:''}.`;break;
+      case 'bill_payment': icon='🧾';tone=e.shortfall?'bad':'neutral';text=`Day ${e.day}: ${e.label} — paid ${money(e.amount)}${e.shortfall?`; ${money(e.shortfall)} unpaid`:''}.`;break;
+      case 'loan_payment': icon='🎓';tone=e.shortfall?'bad':'neutral';text=`Day ${e.day}: student loan received ${money(e.amount)}${e.shortfall?`; ${money(e.shortfall)} short`:''}.`;break;
+      case 'retirement_deposit': icon='🌱';text=`Retirement received ${money(e.amount)} from your pay and ${money(e.match)} employer matching.`;break;
+      case 'relocation':icon='🚚';text=`You moved from ${e.from} to ${e.to}: ${money(e.amount)} overhead (${money(e.checkingUsed)} checking + ${money(e.savingsUsed)} savings). New gross salary ${money(e.gross)}/month; rent ${money(e.rent)}/month. State wage-tax estimates change with your new home and job.`;break;
       case 'guide_feedback': icon='🧭'; text=e.text; break;
       case 'month_budget': icon='🗓️'; text=`Living costs scheduled: ${money(e.amount)}. Wellbeing: ${e.wellbeing}/100 (${e.change>=0?'+':''}${e.change}). Retirement: ${money(e.retirement)} from you + ${money(e.match)} employer match. Student-loan payment scheduled: ${money(e.loan)}.`; break;
       case 'time_tradeoff': icon='🚶'; text=`This alternative saves cash but adds an ongoing ${e.cost}-point monthly wellbeing cost. Use “Resolve inconveniences” in your plan to fix it later.`; break;
@@ -14,7 +19,7 @@ export function narrate(events, state) {
       case 'arrears_payment': icon='✅'; text=`You repaid ${money(e.amount)} of overdue living costs.`; break;
       case 'hours_changed': icon='💼'; text=`Available work changed this month's pay to ${Math.round(e.multiplier*100)}% of normal.`; break;
       case 'exhaustion': icon='🛌'; tone='bad'; text='Wellbeing below 25 reduced this month’s pay by 10%. Reduce extra work or fund recovery time in your plan.'; break;
-      case 'payday': icon = '💵'; tone = 'good'; text = variant(e, state, [`Your take-home pay arrived: ${money(e.amount)}.`, `${money(e.amount)} landed in checking from work.`, `Payday added ${money(e.amount)} to your cash.`]); break;
+      case 'payday': if(e.gross!==undefined){icon='💵';tone='good';text=`Day ${e.day}: payday! ${money(e.amount)} deposited from ${money(e.gross)} gross, after ${money(e.taxes)} tax withholding and ${money(e.retirement)} retirement contributions.`;break;} icon = '💵'; tone = 'good'; text = variant(e, state, [`Your take-home pay arrived: ${money(e.amount)}.`, `${money(e.amount)} landed in checking from work.`, `Payday added ${money(e.amount)} to your cash.`]); break;
       case 'bills': icon = '🏠'; text = variant(e, state, [`You paid ${money(e.amount)} for regular living costs.`, `Rent, food, and phone took ${money(e.amount)} from checking.`]); break;
       case 'bills_shortfall': icon = '⚠️'; tone = 'bad'; text = `${money(e.amount)} of living costs went unpaid and remains in bill arrears.`; break;
       case 'purchase': icon = e.method === 'cash' ? '🛍️' : '💳'; text = `${e.what}: ${money(e.amount)} ${e.method === 'cash' ? 'paid from checking' : 'charged to your card'}.`; break;
@@ -34,7 +39,7 @@ export function narrate(events, state) {
       case 'choice_made': icon = '🎯'; text = `You chose: ${e.label}.`; break;
       case 'year_summary': icon = '🎂'; text = `Age ${e.age}: your ${e.policy} plan added ${money(e.interest)} interest and ${money(e.fees || 0)} fees this year. Card balance: ${money(e.balanceFrom)} → ${money(e.balanceTo)}. Score: ${e.scoreFrom ?? 'not yet available'} → ${e.scoreTo ?? 'not yet available'}.`; break;
       case 'gift': icon = '🎁'; tone = 'good'; text = `${e.what} added ${money(e.amount)} to checking.`; break;
-      case 'income_change': icon = '📚'; tone = 'good'; text = `Your monthly take-home pay increased by ${money(e.amount)}.`; break;
+      case 'income_change': icon = '📚'; tone = 'good'; text = `Your monthly gross pay increased by ${money(e.amount)}.`; break;
       case 'inquiry': icon = '🔎'; text = 'Your application added a hard inquiry to simulated credit history.'; break;
       case 'career': icon = '🎓'; tone = 'good'; text = e.what; break;
       case 'savings_transfer': icon = '🛟'; tone = 'good'; text = e.amount >= 0 ? `You moved ${money(e.amount)} into emergency savings.` : `You moved ${money(-e.amount)} from savings back into checking.`; break;

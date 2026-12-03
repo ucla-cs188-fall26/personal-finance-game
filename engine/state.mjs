@@ -4,7 +4,7 @@ export const newGame = (seed = Date.now(), scenario = 'student') => {
  const setup = scenarios[scenario];
  return ({
   month: 0, startAge: 19, rngSeed: seed >>> 0, flags: {}, seenEvents: [],
-  initialSeed: seed >>> 0, scenario, cash: setup.cash, savings: 0, billsArrears: 0,
+  initialSeed: seed >>> 0, scenario, location: 'CA', payroll:{year:2026,grossYtd:0}, cash: setup.cash, savings: 0, billsArrears: 0,
   budget: defaultBudget(setup.rent), wellbeing: 70, extraHours: 0, workBonus: 0, timeCost: 0,
   retirement: { balance: 0, contributed: 0, matched: 0 },
   loan: { balance: setup.loan, apr: .05, payment: 7500, interest: 0 }, lastMonth: null,
