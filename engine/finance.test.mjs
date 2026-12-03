@@ -55,7 +55,7 @@ test('all scenarios and payment policies can finish, including after JSON reload
  for(const scenario of ['supported','student','independent'])for(const policy of ['full','minimum','none','fixed']){
   let s={...newGame(42,scenario),paymentPolicy:policy};let guard=0;
   while(s.phase!=='ended'&&guard++<300){
-   if(s.pending){const i=s.pending.options.findIndex(o=>!o.disabled&&(s.pending.kind==='life'||o.id===policy));s=resolveChoice(s,i>=0?i:s.pending.options.findIndex(o=>o.id==='none')).state;}
+   if(s.pending){const i=s.pending.options.findIndex(o=>!o.disabled&&(s.pending.kind!=='payment'||o.id===policy));s=resolveChoice(s,i>=0?i:s.pending.options.findIndex(o=>o.id==='none')).state;}
    else s=(s.phase==='yearly'?advanceYear(s):advanceMonth(s)).state;
    s=JSON.parse(JSON.stringify(s));assert.ok(Number.isSafeInteger(s.cash)&&s.cash>=0);assert.ok(s.wellbeing>=0&&s.wellbeing<=100);
   }

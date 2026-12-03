@@ -1,3 +1,4 @@
+import { monthlyGuidance, careerGuidance, applyGuidance } from './guidance.mjs';
 import { monthlyFinances, scenarios } from './finance.mjs';
 import { charge, closeStatement, applyPayment, paymentOptions, policyPayment } from './card.mjs';
 import { updateScore } from './credit.mjs';
@@ -30,6 +31,10 @@ function statement(state, events) {
   return closeCycle(s, events);
 }
 function startCycle(state, events) {
+  const isAnnualStart = state.annual && state.month === (state.annual.start ?? state.annual.target - 12);
+  if ((!state.annual || isAnnualStart) && state.guidedMonth !== state.month) {
+    return {...state,stepStage:'planning',pending:monthlyGuidance(state)};
+  }
   let s = state;
   let multiplier = 1, shock = 0;
   if (s.month >= 6) {
@@ -85,7 +90,7 @@ export function advanceYear(state) {
   if (!s.annual) {
     const candidates = eligibleEvents(s).filter(e => e.scheduledMonth === undefined).sort((a, b) => b.weight - a.weight);
     const chosen = candidates.slice(0, 2);
-    s = { ...s, annual: { target: Math.min(END_MONTH, s.month + 12), interestFrom: s.card.interestPaid, feesFrom: s.card.feesPaid, balanceFrom: s.card.balance, scoreFrom: s.credit.score, plan: chosen.map((e, i) => ({ id: e.id, month: s.month + i * 6 })) } };
+    s = { ...s, annual: { start: s.month, target: Math.min(END_MONTH, s.month + 12), interestFrom: s.card.interestPaid, feesFrom: s.card.feesPaid, balanceFrom: s.card.balance, scoreFrom: s.credit.score, plan: chosen.map((e, i) => ({ id: e.id, month: s.month + i * 6 })) } };
   }
   return finish(runYear(s, events), events);
 }
@@ -95,9 +100,18 @@ export function resolveChoice(state, index, customAmount) {
   if (!selected || selected.disabled) return { state, events: [] };
   const events = [];
   let s = { ...state, pending: null };
-  if (state.pending.kind === 'life') {
+  if (state.pending.kind === 'planning') {
+    const result = applyGuidance(state,index,customAmount);
+    if (result.state === state) return {state,events:[]};
+    s = apply(result,events,s.month);
+    if (state.pending.resume === 'statement') {
+      const followup = careerGuidance(s,'statement');
+      s = followup ? {...s,stepStage:'planning',pending:followup} : statement(s,events);
+    } else s = startCycle(s,events);
+  } else if (state.pending.kind === 'life') {
     s = apply(applyEventChoice(s, state.pending.eventId, index), events, s.month);
-    s = statement(s, events);
+    const followup = state.pending.eventId === 'graduation' ? careerGuidance(s,'statement') : null;
+    s = followup ? {...s,stepStage:'planning',pending:followup} : statement(s, events);
   } else {
     const amount = selected.id === 'custom' ? customAmount ?? Math.min(selected.amount, s.cash, s.card.balance) : selected.amount;
     if (!Number.isSafeInteger(amount) || amount < 0 || amount > s.cash || amount > s.card.balance) return { state, events: [] };

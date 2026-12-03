@@ -33,20 +33,20 @@ test('all four standing policies can finish reproducible full lives', () => {
     }
   }
 });
-test('scheduled events have their assigned month and years pause at most twice', () => {
+test('scheduled story events keep their months and annual story pauses stay bounded', () => {
   const s = play(42, 'full');
   for (const [id, month] of [['laptop', 0], ['bike_repair', 2], ['campus_job', 3], ['call_home', 5]]) {
     const entries = s.log.filter(e => e.type === 'choice_made' && e.eventId === id);
     assert.equal(entries.length, 1); assert.equal(entries[0].month, month);
   }
   for (let year = 1; year < 6; year++) {
-    const count = s.log.filter(e => e.type === 'choice_made' && e.eventId !== 'payment' && e.month >= year * 12 && e.month < (year + 1) * 12).length;
+    const count = s.log.filter(e => e.type === 'choice_made' && e.eventId !== 'payment' && e.kind !== 'planning' && e.month >= year * 12 && e.month < (year + 1) * 12).length;
     assert.ok(count <= 2);
   }
 });
 test('pending actions are stable across reload, invalid choices cannot advance', () => {
   const s = advanceMonth(newGame(2)).state;
-  assert.equal(s.pending.eventId, 'laptop');
+  assert.equal(s.pending.eventId, 'guide_budget');
   assert.deepEqual(advanceMonth(s).state, s);
   assert.deepEqual(resolveChoice(s, -1).state, s);
   const clone = JSON.parse(JSON.stringify(s));
@@ -54,7 +54,8 @@ test('pending actions are stable across reload, invalid choices cannot advance',
 });
 test('cash shortages remain explicit bill arrears rather than disappearing', () => {
   const s = newGame(2); s.cash = 0; s.income.monthly = 0;
-  const next = advanceMonth(s);
+  const planning = advanceMonth(s).state;
+  const next = resolveChoice(planning,planning.pending.options.findIndex(o=>o.id==='keep'));
   assert.equal(next.state.cash, 0);
   assert.equal(next.state.billsArrears, 75000);
   assert.ok(next.events.some(e => e.type === 'bills_shortfall'));

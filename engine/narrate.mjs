@@ -6,6 +6,7 @@ export function narrate(events, state) {
     const e = event;
     let icon = '•', tone = 'neutral', text = '';
     switch (e.type) {
+      case 'guide_feedback': icon='🧭'; text=e.text; break;
       case 'month_budget': icon='🗓️'; text=`Living costs scheduled: ${money(e.amount)}. Wellbeing: ${e.wellbeing}/100 (${e.change>=0?'+':''}${e.change}). Retirement: ${money(e.retirement)} from you + ${money(e.match)} employer match. Student-loan payment scheduled: ${money(e.loan)}.`; break;
       case 'time_tradeoff': icon='🚶'; text=`This alternative saves cash but adds an ongoing ${e.cost}-point monthly wellbeing cost. Use “Resolve inconveniences” in your plan to fix it later.`; break;
       case 'repair': icon='🔧'; text=`An unexpected repair costs ${money(e.amount)}${e.insured?' after your fictional insurance coverage':' without coverage'}. It falls on day 18; check your cash calendar.`; break;
