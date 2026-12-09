@@ -15,10 +15,10 @@ test('statement math matches hand-calculated examples in cents', () => {
   // balance | grace | prior fees | interest | resulting balance | minimum
   const examples = [
     [60000, true, 0, 0, 60000, 2500],
-    [60000, false, 0, 1200, 61200, 2500],
-    [100000, false, 0, 2000, 102000, 3000],
+    [60000, false, 0, 1184, 61184, 2500],
+    [100000, false, 0, 1973, 101973, 2973],
     [1000, false, 0, 20, 1020, 1020],
-    [63000, false, 3000, 1260, 64260, 4860],
+    [63000, false, 3000, 1243, 64243, 4843],
     [0, true, 0, 0, 0, 0],
   ];
   for (const [balance, graceActive, feesSinceStatement, interest, total, minimum] of examples) {
@@ -64,9 +64,9 @@ test('minimum payments eventually repay a $600 purchase with interest', () => {
 test('missed payments create escalating fees and penalty APR, six on-time payments restore it', () => {
   let s = charge(funded(), 60000).state;
   s = cycle(s, 'none');
-  assert.equal(s.card.feesPaid, 3000);
+  assert.equal(s.card.feesPaid, 2500);
   s = cycle(s, 'none');
-  assert.equal(s.card.feesPaid, 7100);
+  assert.equal(s.card.feesPaid, 6600);
   assert.deepEqual(s.card.lateMarks.map(mark => mark.days), [30, 60]);
   assert.equal(s.card.penaltyActive, true);
   for (let i = 0; i < 6; i++) s = cycle(s, 'minimum');
@@ -81,7 +81,7 @@ test('repeat fee window expires; unaffordable policy payment spends only availab
   s = cycle(s, 'full');
   s.month = 8;
   s = cycle(charge(s, 10000).state, 'none');
-  assert.equal(s.card.feesPaid, 6000);
+  assert.equal(s.card.feesPaid, 5000);
   const short = closeStatement({ ...charge(newGame(), 60000).state, cash: 1500 }).state;
   assert.equal(policyPayment(short).state.cash, 0);
   assert.throws(() => applyPayment(short, 1501), RangeError);
@@ -104,4 +104,25 @@ test('ongoing severe delinquency refreshes its mark without stacking or payment-
   assert.equal(s.card.daysPastDue, 0);
   assert.equal(s.card.lateMarks.at(-1).month, latestMarkMonth);
   assert.ok(creditFactors(s).payment > 0, 'historical recovery is allowed after curing delinquency');
+});
+
+
+test('late-cycle purchases contribute interest only for their days on the balance', () => {
+  const s = funded();
+  s.card.balance = 30000;
+  s.card.graceActive = false;
+  // $300 for 30 days and another $300 for 10 days is $400 on average.
+  const charged = charge(s, 30000, 'repair', 21).state;
+  const statement = closeStatement(JSON.parse(JSON.stringify(charged)));
+  assert.equal(statement.events.find(e => e.type === 'interest').averageDailyBalance, 40000);
+  assert.equal(statement.state.card.interestPaid, 789);
+  assert.equal(statement.state.card.prePurchaseBalanceDays, 0);
+  assert.equal(closeStatement(charge(s, 30000).state).state.card.interestPaid, 1184);
+  assert.throws(() => charge(s, 30000, 'repair', 31), RangeError);
+});
+
+test('a late fee is capped by the full required minimum, even after a partial payment', () => {
+  const statement = closeStatement(charge(funded(), 1000).state).state;
+  const result = applyPayment(statement, 500);
+  assert.equal(result.events.find(e => e.type === 'late_fee').amount, 1000);
 });

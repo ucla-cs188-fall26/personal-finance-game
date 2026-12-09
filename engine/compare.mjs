@@ -1,4 +1,4 @@
-import { closeStatement, policyPayment, charge } from './card.mjs';
+import { closeStatement, policyPayment, charge, REGULAR_PURCHASE_DAY } from './card.mjs';
 import { monthlyFinances, scenarios } from './finance.mjs';
 import { rng } from './rng.mjs';
 import { totalDebt, netWorth } from './state.mjs';
@@ -12,7 +12,7 @@ export function comparePlans(state) {
       const repair=rng(s); s=repair.state;
       const factor=1+(hours.value*2-1)*scenarios[s.scenario].volatility;
       s=monthlyFinances(s,factor,repair.value<.15?(s.budget.insurance?10000:30000):0).state;
-      s=charge(s,s.spending.monthly).state;
+      s=charge(s,s.spending.monthly,'regular monthly card spending',REGULAR_PURCHASE_DAY).state;
       s=closeStatement(s).state;
       s=policyPayment({...s,paymentPolicy:policy}).state;
       s={...s,month:s.month+1};

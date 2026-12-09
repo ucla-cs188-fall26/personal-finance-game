@@ -140,3 +140,18 @@ fieldset:disabled{opacity:.65}button:disabled{opacity:.5;cursor:default}
 .planning-facts{display:grid;gap:8px;margin:18px 0}.planning-facts>div{display:flex;justify-content:space-between;gap:14px;padding:12px;background:var(--panel2);border-radius:8px}.planning-facts span{font-size:.8rem;color:var(--sub)}.planning-facts strong{font-size:.88rem;text-align:right}.guided-fields{display:grid;grid-template-columns:1fr 130px;align-items:center;gap:12px;margin:18px 0}.guided-fields label{font-size:.85rem}.guided-fields input{width:100%;min-width:0}#guide-error{color:var(--peach);line-height:1.5}
 @media(max-width:450px){.planning-facts>div{display:block}.planning-facts strong{display:block;text-align:left;margin-top:6px}.guided-fields{grid-template-columns:1fr 100px}}
 .account-updates{background:#172c2b;border:1px solid #40645c;border-radius:12px;padding:16px;margin:18px 0}.account-updates h3{margin:0 0 12px;font-size:1rem}.account-update{display:flex;gap:12px;padding:11px 0;border-top:1px solid #36514c}.account-update>span{font-size:1.3rem}.account-update strong{display:block}.account-update small{display:block;color:var(--sub);margin-top:3px;font-size:.7rem}.account-update p{margin:5px 0 0;font-size:.85rem;line-height:1.5}.account-update.warning strong{color:var(--peach)}.account-update.good strong{color:var(--mint)}.recent-account{padding:12px 20px;margin:0}.recent-account .account-updates{margin:10px 0}.decision-stage{font-size:.75rem;color:var(--sub);line-height:1.5}
+
+#payment-form fieldset{border:0;padding:0;margin:0 0 12px}
+#payment-form legend{font-weight:750;margin-bottom:8px}
+.payment-option{display:flex;align-items:center;gap:10px;padding:9px 12px;margin:6px 0;border:1px solid var(--line);border-radius:8px}
+.payment-option:has(input:checked){border-color:var(--mint);background:var(--panel2)}
+.payment-option:has(input:disabled){opacity:.6}
+.payment-option input{accent-color:var(--mint);margin:0}
+.payment-option small{display:block;color:var(--sub)}
+#custom-payment-field label{display:block;margin:8px 0}
+.payment-preview-card{padding:14px;margin:16px 0;background:var(--panel2);border-radius:10px}
+.payment-preview-card h3{margin:0 0 8px;font-size:1rem}
+.payment-timeline{margin:0}
+.payment-timeline>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.payment-timeline dd{margin:0;text-align:right;font-weight:700}
+.payment-preview-card p:last-child{margin-bottom:0}

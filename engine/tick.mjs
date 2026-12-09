@@ -1,6 +1,6 @@
 import { monthlyGuidance, careerGuidance, applyGuidance } from './guidance.mjs';
 import { monthlyFinances, scenarios } from './finance.mjs';
-import { charge, closeStatement, applyPayment, paymentOptions, policyPayment } from './card.mjs';
+import { charge, closeStatement, applyPayment, paymentOptions, policyPayment, REGULAR_PURCHASE_DAY } from './card.mjs';
 import { updateScore } from './credit.mjs';
 import { eligibleEvents, buildEvent, applyEventChoice } from './events.mjs';
 import { rng, pickWeighted } from './rng.mjs';
@@ -15,7 +15,7 @@ function apply(result, events, month) {
 function closeCycle(state, events) {
   let s = state;
   const paid = events.filter(e=>e.type==='payment' && e.month===s.month).reduce((sum,e)=>sum+e.amount,0);
-  s = {...s,lastMonth:{...s.lastMonth,calendar:[...s.lastMonth.calendar,{day:28,label:'Card payment',amount:-s.lastMonth.statement.minimum,paid,cash:s.cash}]}};
+  s = {...s,lastMonth:{...s.lastMonth,calendar:[...s.lastMonth.calendar,{day:'After bills',label:'Card payment',amount:0-s.lastMonth.statement.minimum,paid,cash:s.cash}]}};
   s = apply(updateScore(s), events, s.month);
   s = { ...s, month: s.month + 1, pending: null, stepStage: null, manualMonth: false };
   s.phase = s.month >= END_MONTH ? 'ended' : s.month >= 12 ? 'yearly' : 'monthly';
@@ -23,9 +23,9 @@ function closeCycle(state, events) {
 }
 function statement(state, events) {
   let s = apply(closeStatement(state), events, state.month);
-  s = {...s,lastMonth:{...s.lastMonth,statement:{balance:s.card.balance,minimum:s.card.minimumDue,closedDay:21,dueDay:28}}};
+  s = {...s,lastMonth:{...s.lastMonth,statement:{balance:s.card.balance,minimum:s.card.minimumDue}}};
   if (s.phase === 'monthly' || s.manualMonth) {
-    return { ...s, stepStage: 'payment', pending: { eventId: 'payment', kind: 'payment', tag: 'CARD STATEMENT', title: 'Your monthly statement is ready.', description: 'Review your statement and choose a payment. This teaching cycle closes on day 21 and payment is simulated on day 28; real statement deadlines span billing cycles.', options: paymentOptions(s) } };
+    return { ...s, stepStage: 'payment', pending: { eventId: 'payment', kind: 'payment', tag: 'CARD STATEMENT', title: 'Your monthly statement is ready.', description: 'Review your statement and choose a payment. Interest uses a 30-day statement cycle. The game handles the due-date payment right after showing the statement.', options: paymentOptions(s) } };
   }
   s = apply(policyPayment(s), events, s.month);
   return closeCycle(s, events);
@@ -48,7 +48,7 @@ function startCycle(state, events) {
     }
   }
   s = apply(monthlyFinances(s, multiplier, shock),events,s.month);
-  s = apply(charge(s, s.spending.monthly, 'regular monthly card spending'), events, s.month);
+  s = apply(charge(s, s.spending.monthly, 'regular monthly card spending', REGULAR_PURCHASE_DAY), events, s.month);
   let selected;
   const eligible = eligibleEvents(s);
   if (s.annual) {

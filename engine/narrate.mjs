@@ -27,7 +27,7 @@ export function narrate(events, state) {
       case 'statement': icon = '📬'; text = `Statement: ${money(e.balance)} balance; ${money(e.minimumDue)} minimum due.`; break;
       case 'payment': icon = '✅'; tone = 'good'; text = `You paid ${money(e.amount)} ${e.kind === 'full' ? 'and cleared the card' : e.kind === 'minimum' ? 'toward the minimum due' : 'toward your card'}.`; break;
       case 'missed_payment': icon = '⌛'; tone = 'bad'; text = `You did not cover the minimum. The game now records ${e.daysPastDue} days past due.`; break;
-      case 'interest': icon = '📈'; tone = 'bad'; text = `${money(e.amount)} interest was added at ${(e.rate * 100).toFixed(2)}% APR.`; break;
+      case 'interest': icon = '📈'; tone = 'bad'; text = `${money(e.amount)} interest was added at ${(e.rate * 100).toFixed(2)}% APR${e.averageDailyBalance === undefined ? '' : ` on a ${money(e.averageDailyBalance)} average daily balance`}.`; break;
       case 'late_fee': icon = '🧾'; tone = 'bad'; text = `A ${money(e.amount)} late fee was added to your card.`; break;
       case 'late_mark': icon = '🔻'; tone = 'bad'; text = `A ${e.days}-day late mark entered your simulated credit history.`; break;
       case 'penalty_apr_on': icon = '🚨'; tone = 'bad'; text = `Your fictional card's penalty APR activated: ${(e.rate * 100).toFixed(2)}%.`; break;

@@ -1,3 +1,4 @@
+import { previewPayment } from './engine/payment-preview.mjs';
 import { accountUpdates, renderAccountUpdates } from './notifications.mjs';
 import { STATES } from './engine/taxes.mjs';
 import { planning } from './planning.mjs';
@@ -13,7 +14,7 @@ const popup = document.querySelector('#choice');
 const notes = document.querySelector('#notes');
 const key = 'money-run-v4';
 const buildLabel = document.querySelector('footer span');
-if (buildLabel) buildLabel.textContent = 'Paydays, taxes & relocation · v2026.12.03.3';
+if (buildLabel) buildLabel.textContent = 'Payment calendar preview · v2026.12.08.2';
 const fresh = () => ({ game: newGame(), screen: 'intro', playtest: false, before: [], after: [], confidence: {}, receipt: null, practice: {}, previousRun: null, pace: 'month', payrollModel:2026, accountUpdates: [], lastAccountUpdates: [], showAccountUpdates: false });
 let session = fresh();
 let notice = '';
@@ -83,6 +84,65 @@ function ending() {
 function quiz(phase) {
  return `<section class="panel quiz"><p class="eyebrow">RESEARCH PLAYTEST · ${phase.toUpperCase()}</p>${heading(phase === 'before' ? 'What do you know today?' : 'What stuck with you?')}<p class="lead">Three questions and a confidence check. Your answers stay in this browser.</p><form id="quiz" data-phase="${phase}">${quizzes[phase].map(([q,a],i) => `<fieldset><legend>${i+1}. ${esc(q)}</legend>${a.map((answer,j) => `<label class="answer"><input type="radio" required name="q${i}" value="${j}">${esc(answer)}</label>`).join('')}</fieldset>`).join('')}<label for="confidence">How confident are you managing a credit card bill?</label><select name="confidence" id="confidence" required><option value="">Choose 1–10</option>${Array.from({length:10},(_,i) => `<option value="${i+1}">${i+1}${i===0?' · Not confident':i===9?' · Very confident':''}</option>`).join('')}</select><button class="primary" type="submit">${phase === 'before' ? 'Start my life →' : 'See my results →'}</button></form></section>`;
 }
+function paymentForm(s) {
+ const limit = Math.min(s.cash, s.card.balance);
+ const choices = s.pending.options.map((option, index) => {
+  const label = option.id === 'custom' ? 'Enter a custom amount' : `${option.label} · ${money(option.amount)}`;
+  return `<label class="payment-option"><input type="radio" name="payment" value="${index}" required ${option.disabled ? 'disabled' : ''}> <span>${esc(label)}${option.disabled ? '<small>Not enough in checking</small>' : ''}</span></label>`;
+ }).join('');
+ return `<div class="payment-facts"><span>Checking <b>${money(s.cash)}</b></span><span>Statement balance <b>${money(s.card.balance)}</b></span><span>Minimum due <b>${money(s.card.minimumDue)}</b></span><span>Interest this statement <b>${s.card.statementInterest === undefined ? '—' : money(s.card.statementInterest)}</b></span></div>
+ <form id="payment-form">
+  <fieldset><legend>Choose a payment to preview</legend>${choices}</fieldset>
+  <div id="custom-payment-field" hidden><label for="custom">Custom payment ($)</label>
+   <input id="custom" type="number" min="0" max="${limit / 100}" step="0.01" value="${Math.min(limit, Math.ceil(s.card.balance / 2)) / 100}" required disabled>
+  </div>
+  <section id="payment-preview" aria-label="Payment preview" aria-live="polite"><p class="fine">Select an amount to see what it leaves for rent and what your card may cost next cycle.</p></section>
+  <button type="submit" class="primary" id="confirm-payment" disabled>Confirm payment</button>
+ </form>`;
+}
+
+function paymentSelection(form) {
+ const index = form.querySelector('input[name="payment"]:checked')?.value;
+ if (index === undefined) return null;
+ const option = session.game.pending.options[Number(index)];
+ if (!option || option.disabled) return null;
+ if (option.id !== 'custom') return { index: Number(index), amount: option.amount };
+ const input = form.querySelector('#custom');
+ if (!input.checkValidity()) return null;
+ return { index: Number(index), amount: Math.round(input.valueAsNumber * 100) };
+}
+
+function renderPaymentPreview(form) {
+ const selected = form.querySelector('input[name="payment"]:checked');
+ const custom = selected && session.game.pending.options[Number(selected.value)]?.id === 'custom';
+ form.querySelector('#custom-payment-field').hidden = !custom;
+ form.querySelector('#custom').disabled = !custom;
+ const selection = paymentSelection(form);
+ const panel = form.querySelector('#payment-preview');
+ form.querySelector('#confirm-payment').disabled = !selection;
+ if (!selection) {
+  panel.innerHTML = '<p class="fine">Enter an amount within your checking and card balances to see the preview.</p>';
+  return;
+ }
+ const p = previewPayment(session.game, selection.amount);
+ const finalStatement = ageOf({ ...session.game, month: p.month }) >= 25;
+ panel.innerHTML = `<div class="payment-preview-card">
+  <h3>After paying ${money(selection.amount)}</h3>
+  <dl class="payment-timeline">
+   <div><dt>Checking after card payment</dt><dd>${money(p.checking)}</dd></div>
+   ${finalStatement ? '' : `<div><dt>${date(p.month)} · Day ${p.rentDay} rent</dt><dd>${money(p.rentPaid)} of ${money(p.rentDue)} covered</dd></div>
+   <div><dt>Checking after rent</dt><dd>${money(p.afterRent)}</dd></div>
+   <div><dt>Day ${p.paydayDay} · Estimated take-home deposit</dt><dd>+${money(p.paycheck)}</dd></div>
+   <div><dt>Checking after first payday</dt><dd>${money(p.afterPayday)}</dd></div>`}
+   <div><dt>Card balance after payment${p.lateFee ? ' and fee' : ''}</dt><dd>${money(p.cardBalance)}</dd></div>
+   ${finalStatement ? '' : `<div><dt>Estimated next statement interest</dt><dd>${money(p.interest)}</dd></div>`}
+  </dl>
+  ${!finalStatement && p.rentShortfall ? `<p class="peach"><strong>${money(p.rentShortfall)} of rent would be unpaid on day ${p.rentDay}.</strong> The later paycheck does not cover it on time.</p>` : ''}
+  ${p.lateFee ? `<p class="peach">This payment is below the minimum and adds a ${money(p.lateFee)} late fee.</p>` : ''}
+  ${finalStatement ? '' : `<p class="fine">Uses your current budget and normal work hours. Interest includes scheduled card spending at the current plan level${p.regularChargeDeclined ? ' if it fits the card limit. Under this choice it would be declined' : ''}. Future choices and life events can change these numbers.</p>`}
+ </div>`;
+}
+
 function popupContent() {
  if(session.showAccountUpdates && !session.receipt)return `<p class="eyebrow">YOUR MONEY JUST MOVED</p><h2 id="choice-title">Paydays, bills, and your balance.</h2>${renderAccountUpdates(session.accountUpdates)}${btn('Continue to my next decision','dismiss-updates')}`;
  if (session.receipt) {
@@ -93,7 +153,8 @@ function popupContent() {
  }
  const p = session.game.pending;
  if (!p) return '';
- return `<p class="eyebrow">${p.kind === 'planning' ? '🧭 THIS MONTH’S DECISION' : p.kind === 'payment' ? '💳 YOUR CARD STATEMENT' : '✨ A MOMENT IN YOUR LIFE'}</p><p class="decision-stage">Month ${session.game.month+1} · ${p.kind==='planning'?'Financial decision':p.kind==='payment'?'Card statement':'Life event'} · finish each choice to complete this month</p><h2 id="choice-title">${esc(p.title)}</h2><p>${esc(p.description)}</p>${p.kind==='planning'?`<div class="planning-facts">${p.facts.map(f=>`<div><span>${esc(f.label)}</span><strong>${esc(f.value)}</strong></div>`).join('')}</div>${p.fields.length?`<fieldset class="guided-fields">${p.fields.map(f=>`<label for="guide-${esc(f.name)}">${esc(f.label)}</label><input id="guide-${esc(f.name)}" data-guide-field="${esc(f.name)}" type="number" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.value}" required>`).join('')}</fieldset>`:''}<p id="guide-error" role="alert"></p>`:''}${p.kind === 'payment' ? `<div class="payment-facts"><span>Checking <b>${money(session.game.cash)}</b></span><span>Balance <b>${money(session.game.card.balance)}</b></span><span>Minimum <b>${money(session.game.card.minimumDue)}</b></span><span>Closed <b>Day 21</b></span><span>Payment simulated <b>Day 28</b></span></div><label for="custom">Custom payment ($)</label><input id="custom" type="number" min="0" max="${Math.min(session.game.cash,session.game.card.balance)/100}" step="0.01" value="${Math.min(session.game.cash,Math.ceil(session.game.card.balance/2))/100}"><p id="custom-error" role="alert"></p>` : ''}<div class="choices">${p.options.map((o,i) => `<button class="choice" data-choice="${i}" ${o.disabled ? 'disabled' : ''}><span class="choice-num">${String(i+1).padStart(2,'0')}</span><span><strong>${esc(o.label)}</strong><small>${esc(o.detail)}${o.disabled ? ' · Unavailable right now' : ''}</small></span><span>→</span></button>`).join('')}</div>`;
+ if (p.kind === 'payment') return `<p class="eyebrow">💳 YOUR CARD STATEMENT</p><h2 id="choice-title">${esc(p.title)}</h2><p>${esc(p.description)}</p>${paymentForm(session.game)}`;
+ return `<p class="eyebrow">${p.kind === 'planning' ? '🧭 THIS MONTH’S DECISION' : '✨ A MOMENT IN YOUR LIFE'}</p><p class="decision-stage">Month ${session.game.month+1} · ${p.kind==='planning'?'Financial decision':'Life event'} · finish each choice to complete this month</p><h2 id="choice-title">${esc(p.title)}</h2><p>${esc(p.description)}</p>${p.kind==='planning'?`<div class="planning-facts">${p.facts.map(f=>`<div><span>${esc(f.label)}</span><strong>${esc(f.value)}</strong></div>`).join('')}</div>${p.fields.length?`<fieldset class="guided-fields">${p.fields.map(f=>`<label for="guide-${esc(f.name)}">${esc(f.label)}</label><input id="guide-${esc(f.name)}" data-guide-field="${esc(f.name)}" type="number" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.value}" required>`).join('')}</fieldset>`:''}<p id="guide-error" role="alert"></p>`:''}<div class="choices">${p.options.map((o,i) => `<button class="choice" data-choice="${i}" ${o.disabled ? 'disabled' : ''}><span class="choice-num">${String(i+1).padStart(2,'0')}</span><span><strong>${esc(o.label)}</strong><small>${esc(o.detail)}${o.disabled ? ' · Unavailable right now' : ''}</small></span><span>→</span></button>`).join('')}</div>`;
 }
 function render(focus=false) {
  const active = !['intro','before'].includes(session.screen);
@@ -152,18 +213,28 @@ document.addEventListener('click', e => {
    const invalid=inputs.find(input=>!input.checkValidity());if(invalid){invalid.reportValidity();return;}
    custom=Object.fromEntries(inputs.map(input=>[input.dataset.guideField,option.id==='edit-budget'?Math.round(Number(input.value)*100):input.value]));
   }
-  if(option.id==='custom'||option.id==='fixed'){
-   const input=document.querySelector('#custom');
-   if(!input?.checkValidity()){input?.reportValidity();return;}
-   custom=Math.round(Number(input.value)*100);
-  }
+  commitChoice(index,custom);
+ }
+});
+popup.addEventListener('input', event => {
+ const form = event.target.closest('#payment-form');
+ if (form) renderPaymentPreview(form);
+});
+popup.addEventListener('submit', event => {
+ if (event.target.id !== 'payment-form') return;
+ event.preventDefault();
+ const selection = paymentSelection(event.target);
+ if (selection) commitChoice(selection.index, selection.amount);
+});
+function commitChoice(index, custom) {
+  const pending = session.game.pending;
+  const option = pending.options[index];
   const result=resolveChoice(session.game,index,custom);
   if(result.state===session.game){const error=popup.querySelector('#guide-error');if(error)error.textContent='This plan could not be applied. Check your amounts and available checking; changing housing costs $150. You can keep your current plan instead.';return;}
   const consequences=result.events.filter(ev=>['penalty_apr_on','late_mark','late_fee','grace_lost','score_first','grace_restored'].includes(ev.type));
   session.receipt={label:option.label,kind:pending.kind,lessonId:pending.kind==='planning'?pending.eventId:pending.eventId==='graduation'?'graduation':consequences[0]?.type||pending.eventId,outcome:result.events.find(e=>e.type==='guide_feedback')?.text || result.state.log.slice(session.game.log.length).filter(e => !['payday','bills','statement','choice_made'].includes(e.type)).slice(0,4).map(e => e.text).join(' ') || 'Your choice keeps your current finances unchanged.'};
   apply(result);
- }
-});
+}
 root.addEventListener('change', e=>{
  if(e.target.id==='pace'){session.pace=e.target.value;persist();render();}
  if(e.target.id==='scenario'&&session.screen==='intro'){session.game=newGame(session.game.initialSeed,e.target.value);persist();render();}

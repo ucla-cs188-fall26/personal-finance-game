@@ -1,16 +1,21 @@
 // Fictional card contract for this simulation; these constants are not legal advice.
 export const FIRST_LATE_FEE = 3000;
 export const REPEAT_LATE_FEE = 4100;
+export const CARD_CYCLE_DAYS = 30;
+export const REGULAR_PURCHASE_DAY = 14;
 const validMoney = amount => Number.isSafeInteger(amount) && amount >= 0;
 const copy = s => ({ ...s, card: { ...s.card, lateMarks: [...s.card.lateMarks], inquiries: [...s.card.inquiries], lateFeeMonths: [...(s.card.lateFeeMonths || [])] } });
 const emit = (s, type, fields = {}) => ({ type, month: s.month, ...fields });
 
-export function charge(s, amount, what = 'purchase') {
+export function charge(s, amount, what = 'purchase', cycleDay = 1) {
   if (!validMoney(amount)) throw new RangeError('Purchase must be nonnegative integer cents.');
+  if (!Number.isInteger(cycleDay) || cycleDay < 1 || cycleDay > CARD_CYCLE_DAYS) throw new RangeError('Purchase day must be within the card cycle.');
   if (!amount) return { state: s, events: [] };
   if (s.card.balance + amount > s.card.limit) return { state: s, events: [emit(s, 'declined', { amount, what })] };
   const state = copy(s);
   state.card.balance += amount;
+  // Each new purchase is absent from the balance for the days before it posted.
+  state.card.prePurchaseBalanceDays = (state.card.prePurchaseBalanceDays || 0) + amount * (cycleDay - 1);
   return { state, events: [emit(s, 'purchase', { amount, what })] };
 }
 
@@ -19,15 +24,18 @@ export function closeStatement(s) {
   const rate = card.penaltyActive ? card.penaltyApr : card.apr;
   const fees = Math.min(card.balance, card.feesSinceStatement || 0);
   const principal = card.balance - fees;
-  const interest = card.graceActive ? 0 : Math.round(card.balance * rate / 12);
+  const balanceDays = card.balance * CARD_CYCLE_DAYS - (card.prePurchaseBalanceDays || 0);
+  const interest = card.graceActive ? 0 : Math.round(balanceDays * rate / 365);
+  card.prePurchaseBalanceDays = 0;
+  card.statementInterest = interest;
   card.balance += interest;
   card.interestPaid += interest; // Cumulative interest charged, not necessarily repaid.
-  if (interest) events.push(emit(s, 'interest', { amount: interest, rate }));
+  if (interest) events.push(emit(s, 'interest', { amount: interest, rate, averageDailyBalance: Math.round(balanceDays / CARD_CYCLE_DAYS) }));
   card.statementBalance = card.balance;
   card.minimumDue = Math.min(card.balance, Math.max(2500, Math.round(principal * .01) + interest + fees));
   card.feesSinceStatement = 0;
   card.monthsOpen++;
-  card.lateFeeMonths = card.lateFeeMonths.filter(month => s.month - month < 6);
+  card.lateFeeMonths = card.lateFeeMonths.filter(month => s.month - month <= 6);
   card.lateFeesLast6 = card.lateFeeMonths.length;
   events.push(emit(s, 'statement', { balance: card.statementBalance, minimumDue: card.minimumDue }));
   return { state, events };
@@ -68,8 +76,8 @@ export function applyPayment(s, amount) {
     card.graceActive = false;
     card.daysPastDue += 30;
     card.onTimeStreak = 0;
-    const priorFees = card.lateFeeMonths.filter(month => s.month - month < 6);
-    const fee = priorFees.length ? REPEAT_LATE_FEE : FIRST_LATE_FEE;
+    const priorFees = card.lateFeeMonths.filter(month => s.month - month <= 6);
+    const fee = Math.min(card.minimumDue, priorFees.length ? REPEAT_LATE_FEE : FIRST_LATE_FEE);
     card.lateFeeMonths = [...priorFees, s.month];
     card.lateFeesLast6 = card.lateFeeMonths.length;
     card.balance += fee;
