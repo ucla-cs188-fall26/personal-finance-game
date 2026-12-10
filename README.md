@@ -4,10 +4,7 @@ Money Run is a browser game that helps young adults practice credit card decisio
 
 ## Final system submission
 
-- Branch `real-world-finance`
-- Game commit `6069ede24078d1134efa6e4503c41715d721bac1`
-
-The grader guide is on the branch tip. The pinned commit contains the game build.
+The final game is on the [`real-world-finance` branch](https://github.com/ucla-cs188-fall26/personal-finance-game/tree/real-world-finance).
 
 ## Install and run
 
@@ -16,8 +13,9 @@ You need Git, Python 3, and a current browser. The game runs in about two minute
 ```sh
 git clone --branch real-world-finance https://github.com/ucla-cs188-fall26/personal-finance-game.git
 cd personal-finance-game
-git checkout --detach 6069ede24078d1134efa6e4503c41715d721bac1
 ```
+
+If you already cloned the repository, run `git switch real-world-finance` from the repository folder.
 
 On macOS or Linux, run this from the repository folder:
 
