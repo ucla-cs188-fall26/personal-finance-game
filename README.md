@@ -4,9 +4,10 @@ Money Run is a browser game that helps young adults practice credit card decisio
 
 ## Final system submission
 
-Open the [`real-world-finance` branch](https://github.com/ucla-cs188-fall26/personal-finance-game/tree/real-world-finance) for the game files and grader guide.
+- Branch `real-world-finance`
+- Game commit `6069ede24078d1134efa6e4503c41715d721bac1`
 
-The final game build is at [`6069ede24078d1134efa6e4503c41715d721bac1`](https://github.com/ucla-cs188-fall26/personal-finance-game/tree/6069ede24078d1134efa6e4503c41715d721bac1).
+The grader guide is on the branch tip. The pinned commit contains the game build.
 
 ## Install and run
 
@@ -43,4 +44,8 @@ If port 8000 is busy, use 8001 in both the command and browser URL. If an earlie
 
 Run `node --test` from the repository folder with Node.js 18 or newer. The submission passes 64 tests. Node.js is needed only for tests.
 
-The game uses illustrative credit scores, a simplified card billing cycle, and estimated 2026 payroll deductions. See [the tax and relocation assumptions](https://github.com/ucla-cs188-fall26/personal-finance-game/blob/6069ede24078d1134efa6e4503c41715d721bac1/TAX_MODEL.md) for details.
+The game uses illustrative credit scores, a simplified card billing cycle, and estimated 2026 payroll deductions. See [the tax and relocation assumptions](TAX_MODEL.md) for details.
+
+## Project website
+
+The project website and playable game are hosted at https://ucla-cs188-fall26.github.io/personal-finance-game/. Project-site source lives in `docs/`. Pushing to `main` publishes the project page at the root and the game under `/game/` through the GitHub Pages workflow.

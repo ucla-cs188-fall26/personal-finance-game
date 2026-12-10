@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money Run | Payment decision prototypes</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#142a25;background:#f5f7f4;--green:#1c644f;--border:#cddbd3}
+*{box-sizing:border-box}body{margin:0}main{max-width:880px;margin:auto;padding:36px 20px 60px}
+header{border-bottom:1px solid var(--border);padding-bottom:20px}.brand{font-weight:800;color:var(--green)}
+h1{font-size:clamp(1.9rem,5vw,2.75rem);line-height:1.13;margin:.4em 0}h2,h3{line-height:1.25}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}
+a{color:var(--green)}nav a{padding:8px 14px;background:white;border:1px solid var(--border);border-radius:7px;text-decoration:none;font-weight:650}
+nav a[aria-current="page"],button{background:var(--green);color:white;border-color:var(--green)}
+.box,fieldset{background:white;border:1px solid var(--border);border-radius:10px;padding:18px;margin:18px 0}
+.box h3{margin-top:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.cards .box{margin:0}.cards strong.amount{display:block;font-size:1.4rem;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border)}tbody tr:last-child td{border-bottom:0}
+td:last-child,th:last-child{text-align:right}.table-wrap{overflow:auto}
+label{display:block;padding:7px 0}input{accent-color:var(--green)}button{font:inherit;font-weight:700;border:1px solid;border-radius:7px;padding:8px 16px;cursor:pointer}
+summary{cursor:pointer;font-weight:700}:focus-visible{outline:3px solid #288869;outline-offset:3px}
+.muted{color:#456057;font-size:.9rem}.result{border-left:4px solid var(--green);padding-left:12px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">Money Run</div><h1>Choose a credit card payment</h1><p>You have <strong>$700 in checking</strong>, a <strong>$600 card statement due today</strong>, and <strong>$650 rent due tomorrow</strong>. Your next paycheck comes after rent. Choose what to pay today while keeping rent covered. Explain what you expect to happen to the card balance.</p></header>
+<nav aria-label="Prototype views">
+<a href="#a">A · Statement</a><a href="#b">B · Calendar</a><a href="#c">C · Comparison</a><a href="#facilitator">Facilitator</a>
+</nav>
+<section id="version" aria-labelledby="version-title"></section>
+<form id="decision">
+<fieldset>
+<legend><strong>Your payment today</strong></legend>
+<label><input type="radio" name="payment" value="minimum" required> $25 · Pay the minimum</label>
+<label><input type="radio" name="payment" value="extra"> $50 · Pay extra</label>
+<label><input type="radio" name="payment" value="full"> $600 · Pay in full</label>
+</fieldset>
+<button type="submit">Confirm payment choice</button>
+<p id="result" class="result" role="status" hidden></p>
+</form>
+</main>
+<script>
+const payments = [
+ {id:'minimum', label:'Pay the minimum', amount:2500},
+ {id:'extra', label:'Pay extra', amount:5000},
+ {id:'full', label:'Pay in full', amount:60000}
+];
+const scenario = {checking:70000, rent:65000, statement:60000, apr:0.24, days:30, grossPay:45000, socialSecurity:2790, medicare:653, disability:585};
+const currency = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
+const money = cents => currency.format(cents / 100);
+const netPay = scenario.grossPay - scenario.socialSecurity - scenario.medicare - scenario.disability;
+function outcome(amount) {
+ const afterPayment = scenario.checking - amount;
+ const rentPaid = Math.min(afterPayment, scenario.rent);
+ const carried = scenario.statement - amount;
+ const interest = Math.round(carried * scenario.apr * scenario.days / 365);
+ return {afterPayment, rentGap:scenario.rent-rentPaid, afterRent:afterPayment-rentPaid, carried, interest, nextBalance:carried+interest};
+}
+function table(heading, rows) {
+ return '<div class="table-wrap"><table><thead><tr><th scope="col">'+heading+'</th><th scope="col">Amount</th></tr></thead><tbody>'+
+  rows.map(([label,value])=>'<tr><td>'+label+'</td><td>'+value+'</td></tr>').join('')+'</tbody></table></div>';
+}
+const assumptions = '<p class="muted">Money Run teaching model. Next-cycle interest assumes 30 days, APR ÷ 365, no new purchases or payments during that cycle, and no grace on a carried balance. The current statement includes $0 interest. Paycheck deductions are 2026 simulation estimates.</p>';
+function statementView() {
+ return '<h2 id="version-title">Card statement and pay stub</h2><div class="cards"><section class="box"><h3>Credit card · due September 28</h3>'+
+  table('Statement', [['Balance due',money(scenario.statement)],['Minimum due','$25.00'],['Purchase APR','24%'],['Interest this statement','$0.00']])+
+  '</section><section class="box"><h3>Pay stub · paid October 7</h3>'+
+  table('Pay and deductions', [['Gross pay',money(scenario.grossPay)],['Social Security',money(-scenario.socialSecurity)],['Medicare',money(-scenario.medicare)],['California SDI',money(-scenario.disability)],['Federal and state income tax','$0.00'],['Net deposit',money(netPay)]])+
+  '</section></div><p>Rent is due September 29. For a carried balance, estimate the next cycle’s interest as the remaining balance × 24% ÷ 365 × 30.</p>'+assumptions;
+}
+function calendarView() {
+ return '<h2 id="version-title">Bill and payday calendar</h2><div class="box">'+
+  table('Date and transaction', [['Sep 28 · Starting checking',money(scenario.checking)],['Sep 28 · Card payment due','Choose an amount below'],['Sep 29 · Rent due',money(-scenario.rent)],['Oct 7 · Take-home paycheck',money(netPay)]])+
+  '<p>Choose a card payment to preview checking at each step. Any rent shortfall stays owed after payday.</p><div id="calendar-preview" aria-live="polite"></div></div>'+assumptions;
+}
+function comparisonView() {
+ return '<h2 id="version-title">Compare payment outcomes</h2><div class="cards">'+payments.map(p=>{
+  const r=outcome(p.amount);
+  return '<section class="box"><h3>'+p.label+'</h3><strong class="amount">'+money(p.amount)+' today</strong>'+
+   table('Result',[['Checking after rent',money(r.afterRent)],['Rent still owed',money(r.rentGap)],['Card balance carried',money(r.carried)],['Next-cycle interest',money(r.interest)],['Next card balance',money(r.nextBalance)]])+'</section>';
+ }).join('')+'</div>'+assumptions;
+}
+function facilitatorView() {
+ return '<h2 id="version-title">Facilitator guide</h2><p>Bookmark the three versions or open each in a separate tab. Use A → B → C for the first participant and C → A → B for the second. Reset a view by reloading it. Keep this guide private during the test.</p>'+
+  '<div class="box"><h3>Read aloud</h3><p>“Choose what to pay on your credit card today while keeping enough money for rent. Think aloud. Tell me how much interest you expect next cycle.”</p><h3>Ask after each version</h3><ol><li>Which numbers drove your choice?</li><li>Will you have enough for rent on the due date?</li><li>What would you double-check before trusting this calculation?</li></ol><p>Record their choice, whether they predicted the rent and interest correctly, one quote, and any help you gave. After all three, ask which view made the math easiest to check and why.</p></div>'+
+  '<h3>Answer key</h3><p>There is $50 available for the card if rent must be paid in full on time. Both $25 and $50 cover the minimum. The $25 choice keeps a $25 cash buffer after rent. The $50 choice saves $0.49 in next-cycle interest and leaves $0 in checking after rent. Paying $600 leaves $550 of rent unpaid on the due date.</p>'+
+  table('Payment',payments.map(p=>[p.label+' · '+money(p.amount),money(outcome(p.amount).interest)+' next-cycle interest']));
+}
+const section = document.querySelector('#version');
+const form = document.querySelector('#decision');
+const result = document.querySelector('#result');
+const views = {a:statementView,b:calendarView,c:comparisonView,facilitator:facilitatorView};
+function currentView() {
+ const key = location.hash.slice(1);
+ return Object.hasOwn(views,key) ? key : 'a';
+}
+function render() {
+ const key = currentView();
+ section.innerHTML = views[key]();
+ form.reset();
+ form.hidden = key === 'facilitator';
+ result.hidden = true;
+ document.querySelectorAll('nav a').forEach(link => {
+  if (link.hash === '#'+key) link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current');
+ });
+}
+form.addEventListener('change', () => {
+ result.hidden = true;
+ const preview = document.querySelector('#calendar-preview');
+ const choice = payments.find(p => p.id === new FormData(form).get('payment'));
+ if (!preview || !choice) return;
+ const r = outcome(choice.amount);
+ preview.innerHTML = table('Checking preview', [
+  ['Sep 28 · After card payment',money(r.afterPayment)],
+  ['Sep 29 · After rent payment',money(r.afterRent)],
+  ['Rent still owed',money(r.rentGap)],
+  ['Oct 7 · After payday',money(r.afterRent+netPay)]
+ ]);
+});
+form.addEventListener('submit', event => {
+ event.preventDefault();
+ const choice = payments.find(p => p.id === new FormData(form).get('payment'));
+ if (!choice) return;
+ result.textContent = 'Choice recorded on screen: '+money(choice.amount)+'. Tell the facilitator what you expect to happen.';
+ result.hidden = false;
+});
+window.addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>
