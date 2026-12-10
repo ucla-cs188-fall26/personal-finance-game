@@ -21,7 +21,8 @@ jobs:
       - name: Assemble project website
         run: |
           mkdir -p _site
-          cp -R docs/. _site/
+          cp docs/index.html docs/project.css _site/
+          cp -R docs/assets _site/assets
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
