@@ -18,12 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble project website and game
+      - name: Assemble project website
         run: |
-          mkdir -p _site/game
+          mkdir -p _site
           cp -R docs/. _site/
-          cp index.html styles.css app.js learning.mjs notifications.mjs planning.mjs practice.mjs _site/game/
-          cp -R engine _site/game/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

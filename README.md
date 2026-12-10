@@ -48,4 +48,4 @@ The game uses illustrative credit scores, a simplified card billing cycle, and e
 
 ## Project website
 
-The project website and playable game are hosted at https://ucla-cs188-fall26.github.io/personal-finance-game/. Project-site source lives in `docs/`. Pushing to `main` publishes the project page at the root and the game under `/game/` through the GitHub Pages workflow.
+The project information website is hosted at https://ucla-cs188-fall26.github.io/personal-finance-game/. Project-site source lives in `docs/`. Pushing to `main` publishes only the project documentation, research, prototypes, and demo videos through the GitHub Pages workflow. The game is run locally using the installation instructions above.
